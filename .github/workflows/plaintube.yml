@@ -109,7 +109,10 @@ jobs:
         if: ${{ steps.ipa.outputs.given == 'true' }}
         run: |
           url=$(jq -r '.inputs.ipa_url' "$GITHUB_EVENT_PATH")
-          wget --no-verbose --tries=3 --retry-connrefused -O youtube.ipa -- "$url"
+          if ! wget --no-verbose --tries=3 --retry-connrefused -O youtube.ipa -- "$url"; then
+            echo "::error::The file host refused the download or the link has expired. Upload the IPA somewhere that allows direct downloads, such as Dropbox with dl=1."
+            exit 1
+          fi
           if ! unzip -l youtube.ipa | grep -q 'Payload/.*\.app/Info\.plist'; then
             echo "::error::The link did not return an IPA. It must point to the file itself, not to a web page."
             exit 1
