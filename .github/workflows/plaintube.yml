@@ -1,0 +1,135 @@
+name: Build PlainTube
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "Direct link to a decrypted YouTube IPA. Leave empty to build only the tweak"
+        default: ""
+        required: false
+        type: string
+
+      display_name:
+        description: "App name"
+        default: "YouTube"
+        required: true
+        type: string
+
+      bundle_id:
+        description: "Bundle ID"
+        default: "com.google.ios.youtube"
+        required: true
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build PlainTube
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      THEOS: ${{ github.workspace }}/theos
+
+    steps:
+      # Read from the event file, because step inputs and env are printed in the log.
+      - name: Hide the IPA link
+        id: ipa
+        run: |
+          url=$(jq -r '.inputs.ipa_url // ""' "$GITHUB_EVENT_PATH")
+          if [ -n "$url" ]; then
+            echo "::add-mask::$url"
+            echo "given=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync curl perl zip git libtinfo6 libplist-utils
+
+      # Same Theos, toolchain, SDK and cache key as the build-tweaks action.
+      - name: Restore Theos
+        id: theos
+        uses: actions/cache/restore@v5
+        with:
+          path: theos/
+          key: theos_linux_9bc7340_test-210562a
+
+      - name: Set up Theos
+        if: ${{ steps.theos.outputs.cache-hit != 'true' }}
+        uses: actions/checkout@v6
+        with:
+          repository: theos/theos
+          ref: 9bc73406cf80b711ef4d02c15ff1dedc4478a275
+          path: theos
+          submodules: recursive
+
+      - name: Install iOS toolchain and SDK
+        if: ${{ steps.theos.outputs.cache-hit != 'true' }}
+        run: |
+          curl -fsL https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-$(uname -m).tar.xz | tar -xJf - -C "$THEOS/toolchain/"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set --no-cone iPhoneOS16.5.sdk
+          git -C "$RUNNER_TEMP/sdks" checkout
+          mv "$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/"
+
+      - name: Save Theos
+        if: ${{ steps.theos.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: theos/
+          key: theos_linux_9bc7340_test-210562a
+
+      - name: Fetch YouTube headers
+        run: |
+          rm -rf "$THEOS/include/YouTubeHeader"
+          git clone --quiet https://github.com/PoomSmart/YouTubeHeader.git "$THEOS/include/YouTubeHeader"
+          git -C "$THEOS/include/YouTubeHeader" checkout --quiet 2a0ce55ecee1df37d7414172488082cb1feeb811
+
+      - name: Build the tweak
+        working-directory: PlainTube
+        run: |
+          make clean package
+          cp packages/*.deb ../plaintube.deb
+
+      - name: Upload the tweak
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlainTube-tweak
+          path: plaintube.deb
+          if-no-files-found: error
+
+      - name: Download the IPA
+        if: ${{ steps.ipa.outputs.given == 'true' }}
+        run: |
+          url=$(jq -r '.inputs.ipa_url' "$GITHUB_EVENT_PATH")
+          wget --no-verbose --tries=3 --retry-connrefused -O youtube.ipa -- "$url"
+          if ! unzip -l youtube.ipa | grep -q 'Payload/.*\.app/Info\.plist'; then
+            echo "::error::The link did not return an IPA. It must point to the file itself, not to a web page."
+            exit 1
+          fi
+
+      - name: Inject the tweak
+        if: ${{ steps.ipa.outputs.given == 'true' }}
+        env:
+          DISPLAY_NAME: ${{ inputs.display_name }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          pipx install --force https://github.com/asdfzxcvbn/pyzule-rw/archive/740d3716dcd98c20c000f12cdb88f1f0b2a533a4.zip
+          cyan -i youtube.ipa -o PlainTube.ipa -uwef plaintube.deb -n "$DISPLAY_NAME" -b "$BUNDLE_ID"
+
+      # A draft stays visible only to people who can push to this repository.
+      - name: Save the app as a draft release
+        if: ${{ steps.ipa.outputs.given == 'true' }}
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: plaintube-${{ github.run_number }}
+          name: PlainTube (${{ github.run_number }})
+          files: PlainTube.ipa
+          draft: true
