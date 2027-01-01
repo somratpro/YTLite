@@ -1,6 +1,6 @@
 Package: com.somratpro.plaintube
 Name: PlainTube
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm
 Description: Background playback, Picture in Picture, ad blocking and sponsor skipping for YouTube.
 Maintainer: somratpro

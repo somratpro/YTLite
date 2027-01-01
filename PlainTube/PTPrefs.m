@@ -4,6 +4,7 @@ NSString *const PTBackgroundKey = @"PlainTube.background";
 NSString *const PTPiPKey = @"PlainTube.pip";
 NSString *const PTAdsKey = @"PlainTube.ads";
 NSString *const PTPromosKey = @"PlainTube.promos";
+NSString *const PTHideCreateKey = @"PlainTube.hideCreate";
 NSString *const PTSponsorKey = @"PlainTube.sponsor";
 NSString *const PTSponsorNoticeKey = @"PlainTube.sponsor.notice";
 
@@ -34,6 +35,7 @@ static NSUserDefaults *PTDefaults(void) {
             PTPiPKey: @YES,
             PTAdsKey: @YES,
             PTPromosKey: @YES,
+            PTHideCreateKey: @YES,
             PTSponsorKey: @YES,
             PTSponsorNoticeKey: @YES,
             PTSponsorCategoryKey(@"sponsor"): @YES,

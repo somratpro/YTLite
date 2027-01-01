@@ -56,6 +56,7 @@ static YTSettingsSectionItem *PTSwitch(NSString *title, NSString *description, N
         PTSwitch(@"Picture in Picture", @"Float the video when you leave the app. Turn off for audio only. Restart YouTube to apply.", PTPiPKey),
         PTSwitch(@"Block ads", @"Remove ads from videos, Shorts, search and the feed. Restart YouTube to apply.", PTAdsKey),
         PTSwitch(@"Hide pop-ups", @"Remove Premium offers and surveys. Restart YouTube to apply.", PTPromosKey),
+        PTSwitch(@"Hide the create button", @"Remove the plus button from the tab bar. Restart YouTube to apply.", PTHideCreateKey),
         PTSwitch(@"Skip segments", @"Skip the parts selected below, using SponsorBlock data.", PTSponsorKey),
     ] mutableCopy];
     for (NSString *category in PTSponsorCategories())

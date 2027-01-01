@@ -6,6 +6,7 @@ A small YouTube tweak for iOS 15 and later. Everything is on by default and can 
 - **Picture in Picture** when you leave the app
 - **Ad blocking** in videos, Shorts, search and the feed
 - **No pop-ups** for Premium offers and surveys
+- **No create (+) button** in the tab bar
 - **Segment skipping** for sponsors, self-promotion and subscribe reminders. Intros and end cards are optional
 
 ## Build
